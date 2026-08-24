@@ -28,7 +28,7 @@ def get_scoring_config() -> ScoringConfig:
 def get_graph_repository() -> GraphRepository:
     uri = os.environ.get("NEO4J_URI")
     if uri:
-        from neo4j import GraphDatabase
+        from neo4j import GraphDatabase, NotificationMinimumSeverity
 
         from ..graph.neo4j_repository import Neo4jGraphRepository
 
@@ -38,6 +38,13 @@ def get_graph_repository() -> GraphRepository:
                 os.environ.get("NEO4J_USER", "neo4j"),
                 os.environ.get("NEO4J_PASSWORD", ""),
             ),
+            # Candidate generation probes every channel's relationship type,
+            # so a graph that legitimately has no DEPENDS_ON or
+            # AI_SEMANTIC_LINK edges yet makes Neo4j emit an
+            # "unknown relationship type" warning per request. The empty
+            # result is the correct answer for that channel, so silence the
+            # notification rather than log noise that reads like a fault.
+            notifications_min_severity=NotificationMinimumSeverity.OFF,
         )
         repo = Neo4jGraphRepository(driver, database=os.environ.get("NEO4J_DATABASE"))
         repo.ensure_constraints()

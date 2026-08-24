@@ -2,9 +2,11 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
+# config/scoring.yaml ships inside the package (src/regression_selector/
+# config/), so it is installed with the code -- no separate COPY, and no
+# dependency on the source tree's directory layout at runtime.
 COPY pyproject.toml ./
 COPY src ./src
-COPY config ./config
 
 RUN pip install --no-cache-dir .
 

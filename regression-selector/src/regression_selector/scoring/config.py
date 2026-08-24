@@ -1,19 +1,28 @@
-"""Loads `config/scoring.yaml` into a typed, validated ScoringConfig.
+"""Loads `scoring.yaml` into a typed, validated ScoringConfig.
 
 Keeping weights/bands/thresholds in one config object (spec §21) means the
 scoring modules never hardcode a weight -- every formula takes a
 `ScoringConfig` and reads its numbers from there.
+
+The default config ships *inside* the package (`regression_selector/config/
+scoring.yaml`) so it resolves identically in an editable checkout, a
+`pip install`ed wheel and the Docker image -- deriving it from the source
+tree's directory layout breaks as soon as the `src/` level disappears in
+site-packages. To run with different weights, copy that file, edit it, and
+point `SCORING_CONFIG_PATH` at your copy; no code change and no rebuild.
 """
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
 import yaml
 from pydantic import BaseModel, model_validator
 
-DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[3] / "config" / "scoring.yaml"
+CONFIG_PATH_ENV_VAR = "SCORING_CONFIG_PATH"
+DEFAULT_CONFIG_PATH = Path(__file__).resolve().parent.parent / "config" / "scoring.yaml"
 
 
 class PenaltyBand(BaseModel):
@@ -98,8 +107,26 @@ class ScoringConfig(BaseModel):
         return sorted(self.thresholds, key=lambda t: t.min_score, reverse=True)
 
 
+def resolve_config_path(path: str | Path | None = None) -> Path:
+    """Explicit argument wins, then `$SCORING_CONFIG_PATH`, then the
+    packaged default."""
+    if path:
+        return Path(path)
+    from_env = os.environ.get(CONFIG_PATH_ENV_VAR)
+    if from_env:
+        return Path(from_env)
+    return DEFAULT_CONFIG_PATH
+
+
 def load_scoring_config(path: str | Path | None = None) -> ScoringConfig:
-    config_path = Path(path) if path else DEFAULT_CONFIG_PATH
-    with open(config_path, encoding="utf-8") as f:
-        raw = yaml.safe_load(f)
+    config_path = resolve_config_path(path)
+    try:
+        with open(config_path, encoding="utf-8") as f:
+            raw = yaml.safe_load(f)
+    except FileNotFoundError as exc:
+        raise FileNotFoundError(
+            f"scoring config not found at {config_path}. Set "
+            f"${CONFIG_PATH_ENV_VAR} to a valid scoring.yaml, or reinstall the "
+            "package so the packaged default is present."
+        ) from exc
     return ScoringConfig.model_validate(raw)
