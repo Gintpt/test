@@ -4,10 +4,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A Playwright end-to-end test automation suite (TypeScript). There is no
-application source here — this repo only contains the test harness and,
-for local development/CI, a tiny static demo app (`public/`) that serves
-as a stand-in "app under test."
+A Playwright end-to-end test automation suite (TypeScript) at the repo
+root, plus (in `regression-selector/`) a separate Python/FastAPI service
+implementing the "Regression Test Candidate Selection — MVP" technical
+design spec: a Knowledge Graph (Neo4j) of releases/changes/requirements/
+components/tests with explainable, deterministic scoring that ranks which
+regression tests are worth running for a given release change. The two are
+independent — the Playwright suite has no application source of its own
+beyond a tiny static demo app (`public/`) that serves as a stand-in "app
+under test," and the regression-selector service does not depend on it.
+See `regression-selector/README.md` for that service's setup and commands.
 
 ## Commands
 
