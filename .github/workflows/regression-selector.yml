@@ -5,7 +5,11 @@ on:
     paths:
       - 'regression-selector/**'
       - '.github/workflows/regression-selector.yml'
+  # Limited to the long-lived branch on purpose: PR branches are already
+  # covered by the pull_request trigger above, and leaving this unrestricted
+  # ran every job twice for a single push to a PR branch.
   push:
+    branches: [main]
     paths:
       - 'regression-selector/**'
       - '.github/workflows/regression-selector.yml'
