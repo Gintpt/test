@@ -1,0 +1,114 @@
+# Scoring configuration for the Regression Test Candidate Selection engine.
+#
+# Per the technical design spec (§21 Implementation recommendations):
+# "Keep scoring weights, normalization bands and thresholds in configuration,
+# not application code." Every result persisted by the pipeline records the
+# `model_version` below, so historical results stay reproducible even after
+# this file changes (spec §22: "Historical results remain reproducible after
+# scoring configuration changes").
+
+model_version: regression-score-v1.0
+
+# --- Final Score (spec §10) ---------------------------------------------
+final_score_weights:
+  impact_relevance: 0.40
+  change_risk: 0.30
+  test_risk: 0.20
+  candidate_confidence: 0.10
+
+# --- Impact Relevance channels (spec §11) --------------------------------
+# Within each channel, the strongest valid path is used (0.0-1.0), then the
+# weighted sum is converted to 0-100.
+impact_relevance_weights:
+  requirement: 0.40
+  technical: 0.30
+  historical: 0.15
+  dependency: 0.10
+  semantic: 0.05
+
+# --- Change Risk factors (spec §12) --------------------------------------
+change_risk_weights:
+  business_criticality: 0.25
+  change_magnitude: 0.15
+  technical_complexity: 0.15
+  dependency_risk: 0.15
+  historical_defect_risk: 0.15
+  financial_security_impact: 0.10
+  breaking_change: 0.05
+
+# --- Test Risk factors (spec §13) -----------------------------------------
+test_risk_weights:
+  historical_product_failure: 0.30
+  defect_detection_effectiveness: 0.25
+  business_criticality: 0.20
+  escaped_defect_association: 0.15
+  coverage_uniqueness: 0.10
+
+# --- Categorical -> 0-100 normalization bands ------------------------------
+# (spec §8: "Normalize categorical and numerical inputs to 0-100 before
+# weighting.")
+criticality_scale:
+  LOW: 25
+  MEDIUM: 55
+  HIGH: 80
+  CRITICAL: 100
+
+security_impact_scale:
+  LOW: 20
+  MEDIUM: 60
+  HIGH: 100
+
+# Change magnitude normalization (files/lines/components changed -> 0-100).
+# Each sub-metric is capped at its band ceiling and scaled to 100, then the
+# three sub-metrics are averaged.
+change_magnitude_bands:
+  files_changed_ceiling: 20
+  lines_changed_ceiling: 400
+  components_changed_ceiling: 5
+
+# Dependency risk normalization: number of downstream components reached via
+# DEPENDS_ON from a changed component.
+dependency_risk_bands:
+  components_ceiling: 6
+
+# Historical defect risk normalization (component defect history).
+historical_defect_risk_bands:
+  defect_count_12m_ceiling: 10
+  historical_failure_rate_ceiling: 1.0
+  # weight between the two sub-metrics above (must sum to 1.0)
+  defect_count_weight: 0.5
+  failure_rate_weight: 0.5
+
+# --- Candidate Confidence (spec §14) ---------------------------------------
+# "Observed direct traceability should be stronger than AI-only semantic
+# evidence." Reliability by metadata type of each edge on a path; AI-inferred
+# uses the edge's own `confidence` value instead of a fixed constant.
+confidence_reliability_by_metadata_type:
+  Observed: 1.0
+  Derived: 0.95
+  AI-inferred: null # use the relationship's own `confidence` field
+
+# Multiplicative decay applied per hop beyond the first, modeling "path type
+# and distance" (spec §14).
+confidence_distance_decay: 0.95
+
+# --- Penalties (spec §15) ---------------------------------------------------
+penalties:
+  flakiness:
+    - { max_rate: 0.02, penalty: 0 }
+    - { max_rate: 0.05, penalty: 3 }
+    - { max_rate: 0.10, penalty: 7 }
+    - { max_rate: 1.01, penalty: 15 }
+  execution_duration:
+    - { max_seconds: 60, penalty: 0 }
+    - { max_seconds: 300, penalty: 2 }
+    - { max_seconds: 900, penalty: 5 }
+    - { max_seconds: 1800, penalty: 8 }
+    - { max_seconds: 999999, penalty: 12 }
+
+# --- Selection thresholds (spec §18) ----------------------------------------
+thresholds:
+  - { min_score: 85, decision: MUST_RUN, priority: P1 }
+  - { min_score: 70, decision: RECOMMENDED, priority: P2 }
+  - { min_score: 50, decision: OPTIONAL, priority: P3 }
+  - { min_score: 0, decision: SKIP, priority: NOT_SELECTED }

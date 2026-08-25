@@ -33,3 +33,14 @@ required. Set `BASE_URL` to point the suite at a different app instead
 ```bash
 BASE_URL=https://staging.example.com npm test
 ```
+
+## Regression Test Candidate Selection (intelligent test framework)
+
+`regression-selector/` is a separate Python/FastAPI service, implementing
+the "Regression Test Candidate Selection — MVP" technical design spec: a
+Knowledge Graph (Neo4j) of releases/changes/requirements/components/tests
+plus explainable, deterministic scoring that ranks which regression tests
+are worth running for a given release change. See
+[`regression-selector/README.md`](regression-selector/README.md) for setup,
+architecture, and how to run its tests. It does not depend on, or get
+depended on by, the Playwright suite above.
